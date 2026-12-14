@@ -35,6 +35,54 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(IntPtr hWnd);
 
+    // Z オーダー操作（フォーカスを奪わずに一時的に最前面へ上げる）
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_NOACTIVATE = 0x0010;
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint RegisterWindowMessageW(string lpString);
+
+    // ---- スタートメニューの表示検知（IAppVisibility / ShObjIdl_core.h） ----
+
+    public static readonly Guid CLSID_AppVisibility = new("7E5FE3D9-985F-4908-91F9-EE19F9FD1514");
+
+    [ComImport]
+    [Guid("6584CE6B-7D82-49C2-89C9-C6BC02BA8C38")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAppVisibilityEvents
+    {
+        [PreserveSig]
+        int AppVisibilityOnMonitorChanged(IntPtr hMonitor, int previousMode, int currentMode);
+
+        [PreserveSig]
+        int LauncherVisibilityChange([MarshalAs(UnmanagedType.Bool)] bool currentVisibleState);
+    }
+
+    [ComImport]
+    [Guid("2246EA2D-CAEA-4444-A3C4-6DE827E44313")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAppVisibility
+    {
+        [PreserveSig]
+        int GetAppVisibilityOnMonitor(IntPtr hMonitor, out int pMode);
+
+        [PreserveSig]
+        int IsLauncherVisible([MarshalAs(UnmanagedType.Bool)] out bool pfVisible);
+
+        [PreserveSig]
+        int Advise(IAppVisibilityEvents pCallback, out uint pdwCookie);
+
+        [PreserveSig]
+        int Unadvise(uint dwCookie);
+    }
+
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool DeleteObject(IntPtr hObject);

@@ -22,6 +22,8 @@ internal sealed partial class MainForm
     private string? _tipText;
     private bool _exiting;
     private SettingsForm? _settingsForm;
+    private StartMenuWatcher? _startMenuWatcher;
+    private readonly int _taskbarCreatedMsg = (int)NativeMethods.RegisterWindowMessageW("TaskbarCreated");
 
     private ContextMenuStrip _menu = null!;
     private ContextMenuStrip _buttonMenu = null!;
@@ -605,6 +607,27 @@ internal sealed partial class MainForm
     {
         TopMost = _settings.Window.Topmost;
         Opacity = _settings.Window.Opacity;
+        if (IsHandleCreated) SyncStartMenuWatcher();
+    }
+
+    private void SyncStartMenuWatcher()
+    {
+        _startMenuWatcher ??= new StartMenuWatcher(() => BeginInvokeSafe(BringToFrontWithoutActivate));
+        if (_settings.Window.BringToFrontOnStartMenu) _startMenuWatcher.Start();
+        else _startMenuWatcher.Stop();
+    }
+
+    /// <summary>
+    /// フォーカスを奪わずに Z オーダーだけ通常ウィンドウの最前面へ上げる（常に最前面にはしない）。
+    /// スタートメニューを閉じずに ProjectDeck だけ手前へ出すために使う。
+    /// </summary>
+    private void BringToFrontWithoutActivate()
+    {
+        if (!Visible || TopMost || !Enabled || WindowState == FormWindowState.Minimized || !IsHandleCreated || IsDisposed)
+            return;
+        const uint flags = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE;
+        NativeMethods.SetWindowPos(Handle, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, flags);
+        NativeMethods.SetWindowPos(Handle, NativeMethods.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
     }
 
     // ================= 表示位置（仕様書 5.4） =================
@@ -704,6 +727,10 @@ internal sealed partial class MainForm
             _state.Y = Top;
             _state.Save();
         }
+        if (_taskbarCreatedMsg != 0 && m.Msg == _taskbarCreatedMsg)
+        {
+            if (_settings.Window.BringToFrontOnStartMenu) _startMenuWatcher?.Restart();
+        }
         base.WndProc(ref m);
     }
 
@@ -725,6 +752,7 @@ internal sealed partial class MainForm
     {
         _tray.Visible = false;
         _tray.Dispose();
+        _startMenuWatcher?.Dispose();
         _deckWatcher?.Dispose();
         _settingsWatcher?.Dispose();
         _shell.Dispose();
