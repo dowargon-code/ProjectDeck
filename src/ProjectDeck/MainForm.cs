@@ -548,5 +548,6 @@ internal sealed partial class MainForm : Form
         var pref = NativeMethods.DWMWCP_ROUND;
         _ = NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
         RegisterHotkeys();
+        SyncStartMenuWatcher();
     }
 }

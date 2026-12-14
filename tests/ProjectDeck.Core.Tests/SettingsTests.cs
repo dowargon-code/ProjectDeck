@@ -14,6 +14,7 @@ public class SettingsTests
         Assert.Equal(3, s.Layout.Rows);
         Assert.Equal(5, s.Layout.Cols);
         Assert.Equal("bottom_right", s.Window.Position);
+        Assert.True(s.Window.BringToFrontOnStartMenu);
         Assert.Equal(1.0, s.Window.Opacity);
         Assert.Equal("Ctrl+Alt+Space", s.Hotkey.Toggle);
         Assert.EndsWith(@"ProjectDeck\deck.json", s.DeckPath);
@@ -67,18 +68,39 @@ public class SettingsTests
         var text = SettingsStore.DefaultText();
         var s = SettingsStore.Parse(text).Settings!;
         s.Layout.Rows = 4;
+        s.Window.BringToFrontOnStartMenu = false;
         s.Window.Opacity = 0.85;
         s.Interface.Path = @"D:\Deck\deck.json";
         var saved = SettingsStore.Apply(text, s);
         Assert.Contains("rows = 4               # 縦の数", saved);
+        Assert.Contains("bring_to_front_on_start_menu = false", saved);
         Assert.Contains("opacity = 0.85", saved);
         Assert.Contains("# ProjectDeck ユーザー設定", saved);
         var reread = SettingsStore.Parse(saved).Settings!;
         Assert.Equal(4, reread.Layout.Rows);
+        Assert.False(reread.Window.BringToFrontOnStartMenu);
         Assert.Equal(0.85, reread.Window.Opacity);
         Assert.Equal(@"D:\Deck\deck.json", reread.Interface.Path);
         // 変えていない行はそのまま
         Assert.Equal(text.Split('\n').Length, saved.Split('\n').Length);
+    }
+
+    [Fact]
+    public void スタートメニュー連動設定が無い既存ファイルは既定ONで読める()
+    {
+        var oldText = "[window]\ntopmost = false\n";
+        var parsed = SettingsStore.Parse(oldText);
+        Assert.True(parsed.Ok);
+        Assert.True(parsed.Settings!.Window.BringToFrontOnStartMenu);
+
+        // 既定値のまま変更しなければ行を増やさない
+        Assert.Equal(oldText, SettingsStore.Apply(oldText, parsed.Settings));
+
+        // false に変えたときだけ追記される
+        parsed.Settings.Window.BringToFrontOnStartMenu = false;
+        var updated = SettingsStore.Apply(oldText, parsed.Settings);
+        Assert.Contains("bring_to_front_on_start_menu = false", updated);
+        Assert.False(SettingsStore.Parse(updated).Settings!.Window.BringToFrontOnStartMenu);
     }
 
     [Fact]

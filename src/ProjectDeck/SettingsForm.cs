@@ -34,6 +34,7 @@ internal sealed partial class SettingsForm : Form
     private readonly ComboBox _monitor = Combo([]);
     private readonly NumericUpDown _margin = Num(SettingsLimits.Margin);
     private readonly CheckBox _topmost = Check("常に最前面に表示");
+    private readonly CheckBox _bringToFrontOnStartMenu = Check("スタートメニュー表示時に前面へ出す");
     private readonly NumericUpDown _opacity = new() { Minimum = 30, Maximum = 100, Width = 70 };
     private readonly CheckBox _hideAfterLaunch = Check("ボタン実行後にランチャーを隠す");
 
@@ -119,6 +120,7 @@ internal sealed partial class SettingsForm : Form
         Row(window, "モニタ", _monitor, "primary = メイン、1,2,… = 番号");
         Row(window, "画面端からの余白", _margin, "px");
         Row(window, "", _topmost);
+        Row(window, "", _bringToFrontOnStartMenu);
         Row(window, "不透明度", _opacity, "%（30～100）");
         Row(window, "", _hideAfterLaunch);
 
@@ -279,6 +281,7 @@ internal sealed partial class SettingsForm : Form
         _monitor.Text = s.Window.Monitor;
         _margin.Value = s.Window.Margin;
         _topmost.Checked = s.Window.Topmost;
+        _bringToFrontOnStartMenu.Checked = s.Window.BringToFrontOnStartMenu;
         _opacity.Value = (decimal)Math.Round(s.Window.Opacity * 100);
         _hideAfterLaunch.Checked = s.Window.HideAfterLaunch;
 
@@ -319,6 +322,7 @@ internal sealed partial class SettingsForm : Form
         s.Window.Monitor = _monitor.Text.Trim();
         s.Window.Margin = (int)_margin.Value;
         s.Window.Topmost = _topmost.Checked;
+        s.Window.BringToFrontOnStartMenu = _bringToFrontOnStartMenu.Checked;
         s.Window.Opacity = (double)_opacity.Value / 100.0;
         s.Window.HideAfterLaunch = _hideAfterLaunch.Checked;
 

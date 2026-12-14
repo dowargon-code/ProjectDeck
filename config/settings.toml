@@ -12,6 +12,7 @@ position = "bottom_right"   # top_left / top_right / bottom_right
 monitor = "primary"         # primary または 1,2,...
 margin = 8                  # 画面端(タスクバー)からの余白(px)
 topmost = true              # 起動時の最前面（📌ボタンで切替、切替結果はここに保存）
+bring_to_front_on_start_menu = true  # スタートメニュー表示時に前面へ出す（最前面固定はしない）
 opacity = 1.0               # 不透明度 0.3〜1.0
 hide_after_launch = false   # ボタン実行後にランチャーを隠すか
 

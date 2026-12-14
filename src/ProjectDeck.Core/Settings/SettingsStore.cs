@@ -116,6 +116,7 @@ public sealed class SettingsStore(string path)
         SetIf("window", "monitor", old.Window.Monitor, s.Window.Monitor, L);
         SetIf("window", "margin", old.Window.Margin, s.Window.Margin, L);
         SetIf("window", "topmost", old.Window.Topmost, s.Window.Topmost, L);
+        SetIf("window", "bring_to_front_on_start_menu", old.Window.BringToFrontOnStartMenu, s.Window.BringToFrontOnStartMenu, L);
         SetIf("window", "opacity", old.Window.Opacity, s.Window.Opacity, L);
         SetIf("window", "hide_after_launch", old.Window.HideAfterLaunch, s.Window.HideAfterLaunch, L);
 
@@ -190,6 +191,7 @@ public sealed class SettingsStore(string path)
         s.Window.Monitor = reader.StrOrInt("window", "monitor", s.Window.Monitor);
         s.Window.Margin = reader.Int("window", "margin", s.Window.Margin, SettingsLimits.Margin);
         s.Window.Topmost = reader.Bool("window", "topmost", s.Window.Topmost);
+        s.Window.BringToFrontOnStartMenu = reader.Bool("window", "bring_to_front_on_start_menu", s.Window.BringToFrontOnStartMenu);
         s.Window.Opacity = reader.Double("window", "opacity", s.Window.Opacity, SettingsLimits.Opacity);
         s.Window.HideAfterLaunch = reader.Bool("window", "hide_after_launch", s.Window.HideAfterLaunch);
 

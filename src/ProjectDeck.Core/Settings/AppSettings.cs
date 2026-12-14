@@ -50,6 +50,7 @@ public sealed record WindowSettings
 
     public int Margin { get; set; } = 8;
     public bool Topmost { get; set; } = true;
+    public bool BringToFrontOnStartMenu { get; set; } = true;
     public double Opacity { get; set; } = 1.0;
     public bool HideAfterLaunch { get; set; }
 }
