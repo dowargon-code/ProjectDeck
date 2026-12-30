@@ -74,6 +74,7 @@ ProjectDeckの設定操作は、利用者のWindows PC上のローカル実行�
 - パス区切りは `/`、UNCは `//server/share/...`。案件の基準フォルダはvars.root、ボタンは`${root}/...`。既存の変数設定を勝手に変えない。
 - フォルダやファイルの実在は必要に応じてTest-Pathで確認する。DownloadsなどOSの既知フォルダはリダイレクトを考慮して実パスを確認する。存在しなければ勝手に作らず知らせる。
 - actionは open_folder{path}、open_file{path}、run{path,args,workdir}、open_url{url}、multi{delay_ms,steps[]}、page{target}。run/multiは利用者が求めた起動内容だけを設定し、検証のために勝手に実行しない。
+- runのpathが `shell:AppsFolder\` で始まるものは、アプリ一覧から登録したアプリ。後ろのアプリIDは区切り文字も含めて一字も変えずに保持する。IDを推測で作らない。
 
 # 画像
 - 画像指定時はWebで実在する直接画像URLを探す。Wikimedia Commonsを優先し、可能ならCC0/パブリックドメインのPNG等を選ぶ。URLを推測で作らない。生成自体を求められない限り既存画像を探す。

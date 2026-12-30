@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using ProjectDeck.Core;
 using ProjectDeck.Native;
 
 namespace ProjectDeck.Services;
@@ -66,6 +67,7 @@ internal sealed class ShellWorker : IDisposable
     {
         try
         {
+            if (AppsFolder.IsAppPath(path)) return ShellApps.Exists(path);
             // フルパスでないもの（notepad.exe など）は確認できないので「ある」とみなす
             if (!Path.IsPathRooted(path)) return true;
             return File.Exists(path) || Directory.Exists(path);

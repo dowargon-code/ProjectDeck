@@ -111,4 +111,22 @@ public class SettingsTests
         Assert.Equal(@"\\nas01\share\x", PathExpander.Expand("//nas01/share/x"));
         Assert.DoesNotContain("%", PathExpander.Expand("%USERPROFILE%/x"));
     }
+
+    [Theory]
+    [InlineData(@"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", @"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App")]
+    [InlineData("shell:appsfolder/Contoso.App!App", @"shell:AppsFolder\Contoso.App!App")] // 区切りは / でも、大文字小文字が違ってもよい
+    [InlineData(@"shell:AppsFolder\https://example.com/faq", @"shell:AppsFolder\https://example.com/faq")] // ID の中の / は変えない
+    [InlineData(@"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\a.exe", @"shell:AppsFolder\{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\a.exe")]
+    public void アプリ一覧のパスはIDをそのまま残す(string path, string expected)
+    {
+        Assert.True(AppsFolder.IsAppPath(path));
+        Assert.Equal(expected, PathExpander.Expand(path));
+    }
+
+    [Theory]
+    [InlineData("shell:AppsFolder")]
+    [InlineData(@"shell:AppsFolder\")]
+    [InlineData(@"shell:AppsFolderX\a")]
+    [InlineData("C:/Tools/app.exe")]
+    public void アプリ一覧のアプリでないパスを区別する(string path) => Assert.False(AppsFolder.IsAppPath(path));
 }

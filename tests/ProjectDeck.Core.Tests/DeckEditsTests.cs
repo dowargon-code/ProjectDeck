@@ -100,6 +100,26 @@ public sealed class DeckEditsTests : IDisposable
     }
 
     [Fact]
+    public void アプリ一覧のアプリをrunで登録できる()
+    {
+        const string path = @"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
+        var button = new JsonObject
+        {
+            ["id"] = "p-002", ["row"] = 1, ["col"] = 2, ["label"] = "電卓",
+            ["action"] = new JsonObject { ["type"] = "run", ["path"] = path },
+        };
+        var patch = new JsonObject
+        {
+            ["schema"] = "projectdeck/1", ["mode"] = "merge",
+            ["pages"] = new JsonArray(new JsonObject { ["id"] = "p", ["buttons"] = new JsonArray(button) }),
+        };
+        var o = _store.Edit(c => DeckPatcher.Apply(c, patch));
+        Assert.True(o.Ok, string.Join("\n", o.Errors));
+        Assert.Empty(o.Warnings);
+        Assert.Equal(path, Current().Pages[0].ButtonAt(1, 2)?.Action.PrimaryPath);
+    }
+
+    [Fact]
     public void ダイヤルを追加すると番号順に並び既定の名前が付く()
     {
         var o = _store.Edit(c => DeckEdits.SetDial(c, 3, "mic_volume", null, null, null, "test"));
