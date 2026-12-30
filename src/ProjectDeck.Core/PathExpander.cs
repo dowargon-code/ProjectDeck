@@ -7,6 +7,7 @@ namespace ProjectDeck.Core;
 /// ・${名前} をページの vars で置換
 /// ・%USERPROFILE% などの環境変数を展開
 /// ・「/」区切りを「\」に変換（//nas01/share → \\nas01\share）
+/// アプリ一覧のアプリ（shell:AppsFolder\...）は ${名前} の置換だけ行う
 /// </summary>
 public static partial class PathExpander
 {
@@ -21,6 +22,7 @@ public static partial class PathExpander
                 s = VarRegex().Replace(s, m => vars.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
             }
         }
+        if (AppsFolder.IsAppPath(s)) return AppsFolder.Normalize(s);
         s = Environment.ExpandEnvironmentVariables(s);
         return s.Replace('/', '\\');
     }

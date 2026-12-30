@@ -52,6 +52,8 @@ internal static class ActionRunner
             case ActionTypes.Run:
             {
                 var path = PathExpander.Expand(a.Path!, vars);
+                if (AppsFolder.IsAppPath(path) && !ShellApps.Exists(path))
+                    throw new IOException($"アプリがありません（アンインストールされた可能性があります）: {path}");
                 var psi = new ProcessStartInfo(path) { UseShellExecute = true };
                 if (!string.IsNullOrEmpty(a.Args)) psi.Arguments = PathExpander.ExpandArgs(a.Args, vars);
                 if (!string.IsNullOrEmpty(a.Workdir)) psi.WorkingDirectory = PathExpander.Expand(a.Workdir, vars);

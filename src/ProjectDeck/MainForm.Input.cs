@@ -61,7 +61,9 @@ internal sealed partial class MainForm
         _buttonMenu.Opening += (_, _) =>
         {
             var target = ButtonTarget(_menuButton);
-            openLocation.Enabled = target != null && !target.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+            // アプリ一覧のアプリ（shell:AppsFolder）には開ける場所が無い
+            openLocation.Enabled = target != null && !target.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                && !AppsFolder.IsAppPath(target);
             copyPath.Enabled = target != null;
             copyPath.Text = target?.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true ? "URLをコピー" : "パスをコピー";
             refetch.Visible = _menuButton?.Image?.Url != null;
@@ -435,12 +437,24 @@ internal sealed partial class MainForm
 
     private static bool IsImageFile(string path) => File.Exists(path) && ImageExtensions.Contains(Path.GetExtension(path));
 
-    /// <summary>ドロップできるか。空きならファイル登録、ボタンの上なら画像ファイル1つだけ（画像の設定）</summary>
+    /// <summary>ドラッグ中のアプリ（shell:AppsFolder から）。マウスが動くたびに読み直さないよう、入ってきたときに1度だけ調べる</summary>
+    private IReadOnlyList<ShellApps.App> _dragApps = [];
+
+    private static string[] DroppedFiles(DragEventArgs e) => e.Data?.GetData(DataFormats.FileDrop) as string[] ?? [];
+
+    /// <summary>ドロップできるか。空きならファイル・アプリの登録、ボタンの上なら画像ファイル1つだけ（画像の設定）</summary>
     private bool CanDrop(DragEventArgs e, (int Row, int Col)? cell)
     {
-        if (cell == null || e.Data?.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return false;
-        if (CurrentPage?.ButtonAt(cell.Value.Row, cell.Value.Col) == null) return true;
+        if (cell == null) return false;
+        var files = DroppedFiles(e);
+        if (CurrentPage?.ButtonAt(cell.Value.Row, cell.Value.Col) == null) return files.Length > 0 || _dragApps.Count > 0;
         return files.Length == 1 && IsImageFile(files[0]);
+    }
+
+    protected override void OnDragEnter(DragEventArgs e)
+    {
+        base.OnDragEnter(e);
+        _dragApps = DroppedFiles(e).Length > 0 ? [] : ShellApps.FromDrop(e.Data);
     }
 
     protected override void OnDragOver(DragEventArgs e)
@@ -448,7 +462,9 @@ internal sealed partial class MainForm
         base.OnDragOver(e);
         var cell = CellAt(PointToClient(new Point(e.X, e.Y)));
         var ok = CanDrop(e, cell);
-        e.Effect = ok ? DragDropEffects.Copy : DragDropEffects.None;
+        // アプリ一覧からのドラッグは「リンク」しか許可されていないので、コピーできないときはリンクにする
+        e.Effect = !ok ? DragDropEffects.None
+            : e.AllowedEffect.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy : DragDropEffects.Link;
         var target = ok ? cell : null;
         if (target != _dropTarget)
         {
@@ -461,6 +477,7 @@ internal sealed partial class MainForm
     {
         base.OnDragLeave(e);
         _dropTarget = null;
+        _dragApps = [];
         Invalidate();
     }
 
@@ -468,15 +485,18 @@ internal sealed partial class MainForm
     {
         base.OnDragDrop(e);
         var start = _dropTarget;
+        var apps = _dragApps;
         _dropTarget = null;
+        _dragApps = [];
         Invalidate();
-        if (start == null || e.Data?.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+        if (start == null) return;
+        var files = DroppedFiles(e);
         if (CurrentPage is { } page && page.ButtonAt(start.Value.Row, start.Value.Col) is { } target)
         {
             if (files.Length == 1 && IsImageFile(files[0])) SetButtonImageFile(target, files[0], page);
             return;
         }
-        RegisterDroppedFiles(files, start.Value);
+        RegisterDropped(files.Length > 0 ? files.Select(FromFile).ToList() : apps.Select(FromApp).ToList(), start.Value);
     }
 
     /// <summary>ボタンの画像を、ドロップした画像ファイル（image.file）にする。動作・名前はそのまま</summary>
@@ -486,9 +506,18 @@ internal sealed partial class MainForm
         FinishWrite(_deckStore.Edit(cur => DeckEdits.SetButtonImage(cur, b.Id, image, "app")), "画像の設定");
     }
 
-    /// <summary>ドロップしたファイル・フォルダをボタンにする。複数ならドロップ位置から空きに順に置く</summary>
-    private void RegisterDroppedFiles(string[] files, (int Row, int Col) start)
+    /// <summary>ドロップで登録するボタンの名前と動作（動作はページの vars で書き方が変わる）</summary>
+    private sealed record DroppedItem(string Label, Func<IReadOnlyDictionary<string, string>, JsonObject> Action);
+
+    private static DroppedItem FromFile(string path) => new(LabelFor(path), vars => ActionFor(path, vars));
+
+    private static DroppedItem FromApp(ShellApps.App app) =>
+        new(ShortLabel(app.Name), _ => new JsonObject { ["type"] = ActionTypes.Run, ["path"] = app.Path });
+
+    /// <summary>ドロップしたファイル・フォルダ・アプリをボタンにする。複数ならドロップ位置から空きに順に置く</summary>
+    private void RegisterDropped(IReadOnlyList<DroppedItem> items, (int Row, int Col) start)
     {
+        if (items.Count == 0) return;
         var deck = _deck ?? DeckValidator.Validate(DeckJson.EmptyDeck()).Deck!;
         var page = CurrentPage;
         var pageJson = new JsonObject();
@@ -508,19 +537,19 @@ internal sealed partial class MainForm
         var free = DeckInfo.FreeCells(page, Rows, Cols)
             .SkipWhile(c => (c.Row, c.Col) != start).ToList();
         var buttons = new JsonArray();
-        for (var i = 0; i < files.Length && i < free.Count; i++)
+        for (var i = 0; i < items.Count && i < free.Count; i++)
         {
             buttons.Add(new JsonObject
             {
                 ["id"] = DeckInfo.NextButtonId(deck, page, i),
                 ["row"] = free[i].Row,
                 ["col"] = free[i].Col,
-                ["label"] = LabelFor(files[i]),
-                ["action"] = ActionFor(files[i], page.Vars),
+                ["label"] = items[i].Label,
+                ["action"] = items[i].Action(page.Vars),
             });
         }
-        if (files.Length > free.Count)
-            Notify("登録", $"空きが足りないため {files.Length - free.Count} 件は登録しませんでした", ToolTipIcon.Warning);
+        if (items.Count > free.Count)
+            Notify("登録", $"空きが足りないため {items.Count - free.Count} 件は登録しませんでした", ToolTipIcon.Warning);
         if (buttons.Count == 0) return;
         pageJson["buttons"] = buttons;
         var patch = NewPatch();
@@ -534,8 +563,10 @@ internal sealed partial class MainForm
             ? new DirectoryInfo(path).Name
             : Path.GetFileNameWithoutExtension(path);
         if (string.IsNullOrEmpty(name)) name = path; // ドライブ直下など
-        return name.Length > 20 ? name[..20] : name;
+        return ShortLabel(name);
     }
+
+    private static string ShortLabel(string name) => name.Length > 20 ? name[..20] : name;
 
     private static JsonObject ActionFor(string path, IReadOnlyDictionary<string, string> vars)
     {

@@ -123,4 +123,54 @@ internal static partial class NativeMethods
     public static extern int SHCreateItemFromParsingName(
         string pszPath, IntPtr pbc, [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
         [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? ppv);
+
+    // ---- ドラッグされたシェルの項目（IShellItem / ShObjIdl_core.h） ----
+
+    public const uint SIGDN_NORMALDISPLAY = 0x00000000;
+    public const uint SIGDN_PARENTRELATIVEPARSING = 0x80018001;
+    public const uint SIGDN_DESKTOPABSOLUTEPARSING = 0x80028000;
+
+    [ComImport]
+    [Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IShellItem
+    {
+        [PreserveSig]
+        int BindToHandler(IntPtr pbc, IntPtr bhid, IntPtr riid, out IntPtr ppv);
+
+        [PreserveSig]
+        int GetParent(out IShellItem? ppsi);
+
+        [PreserveSig]
+        int GetDisplayName(uint sigdnName, out IntPtr ppszName);
+    }
+
+    [ComImport]
+    [Guid("b63ea76d-1f85-456f-a19c-48159efa858b")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IShellItemArray
+    {
+        [PreserveSig]
+        int BindToHandler(IntPtr pbc, IntPtr bhid, IntPtr riid, out IntPtr ppvOut);
+
+        [PreserveSig]
+        int GetPropertyStore(int flags, IntPtr riid, out IntPtr ppv);
+
+        [PreserveSig]
+        int GetPropertyDescriptionList(IntPtr keyType, IntPtr riid, out IntPtr ppv);
+
+        [PreserveSig]
+        int GetAttributes(int attribFlags, uint sfgaoMask, out uint psfgaoAttribs);
+
+        [PreserveSig]
+        int GetCount(out uint pdwNumItems);
+
+        [PreserveSig]
+        int GetItemAt(uint dwIndex, out IShellItem? ppsi);
+    }
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    public static extern int SHCreateShellItemArrayFromDataObject(
+        System.Runtime.InteropServices.ComTypes.IDataObject pdo, [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItemArray? ppv);
 }
